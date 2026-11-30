@@ -97,10 +97,21 @@ HE_PIPE_IDIAMETER2 = UnitValue.create_unit("inch", 0.172).convert_base_metric()
 
 R_HELIUM = UnitValue.create_unit("J/kgK", 2077.1) #296.8 for N2
 
+"""Valve leak Characteritics"""
+HE_FILTER_EXTERNAL_LEAKRATE = UnitValue.create_unit("SLPM", 9e-9 / 1000) # 9 x 10^-9 std cm^3/s
+HE_REGULATOR_EXTERNAL_LEAKRATE = UnitValue.create_unit("SLPM", 1e-5 / 1000) # 1 x 10^-5 std cm^3/s
+HE_CHECKVALVE_EXTERNAL_LEAKRATE = 0
+
+LATCH_VALVE_EXTERNAL_LEAKRATE =  UnitValue.create_unit("SLPM", 1e-6 / 1000)
+LATCH_VALVE_INTERNAL_LEAKRATE =  UnitValue.create_unit("SLPM", 5 / (1000*3600))
+
+ENGINE_VALVE_EXTERNAL_LEAKRATE= UnitValue.create_unit("SLPM", 1e-6 / 1000)
+ENGINE_VALVE_INTERNAL_LEAKRATE =  UnitValue.create_unit("SLPM", 5e-4 / 1000)
+
 '''MOMENTUM DUMPIN REQUIREMENTS'''
 NUMBER_OF_THRUSTERS = 12
-MAX_NUMBER_OF_DUMPS = 160
-ANGULAR_MOMENTUM_PER_DUMP = UnitValue.create_unit("kgm^2/s", 18) # round of estimate from AOC
+MAX_NUMBER_OF_DUMPS = 400
+ANGULAR_MOMENTUM_PER_DUMP = UnitValue.create_unit("kgm^2/s", 1.5*3) # 1.5 Nms per wheel
 TOTAL_REQUIRED_ANGULAR_MOMENTUM = MAX_NUMBER_OF_DUMPS * ANGULAR_MOMENTUM_PER_DUMP
 
 '''SAFETY FACTORS AND MARGINS'''
