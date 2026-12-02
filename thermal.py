@@ -1,87 +1,146 @@
 Thermal Control/thermal.py
 
+
 import math
+import matplotlib.pyplot as plt
 
-length = 3.0
-width = 3.0
-height = 2.1
+# chassis dims
+length = 1.65
+width = 1.72
+height = 1.57
 
-temp_min = -20
+# operating temperatures
+temp_min = 0
 temp_max = 50
 margin = 11
 
+T_hot = temp_max - margin + 273.15
+T_cold = temp_min + margin + 273.15
+
+A_total = 2 * (length*width + length*height + width*height)
+A_face = max(length*width, length*height, width*height)
+
+# properties
 sigma = 5.67e-8
 q_sol = 1353
 
 alpha_s = 0.85
 epsilon_outer = 0.85
-epsilon_MLI_eff = 0.02
-epsilon_radiator = 0.85
+epsilon_MLI = 0.02
+epsilon_rad = 0.85
 
+# RTG
 power_launch = 100
 decay = 0.017
+design_life = 25
 
+# power losses through comms and heaters
+# comms
+P_RF = 15+1
+# heaters
+P_heaters_out = 3.04 + 4.50 + 7.94 + 7.78 + 0.58 + 0.10
+P_thermal_out = P_RF + P_heaters_out
+
+# heat pipes
 pipe_capacity = 5080
 distance_rtg = 1
+L_cm = 100 * distance_rtg
+Q_pipe = pipe_capacity/L_cm
 
-def to_kelvin(t_c):
-  return t_c + 273.15
 
-def to_celsius(t_k):
-  return t_k - 273.15
-
-temp_hot = to_kelvin(temp_max - margin)
-temp_cold = to_kelvin(temp_min + margin)
-
-area_total = 2 * (length * width + length * height + width * height)
-area_face = max(length*width, length*height, width*height)
-
-print("HITCHHIKER1 THERMAL HAND CALCULATIONS")
-print(f"Bus {length} x {width} x {height} m: total area {area_total:.2f} m^2, largest face {area_face:.2f} m^2")
-print(f"Design limits: {to_celsius(temp_cold):.0f} C to {to_celsius(temp_hot):.0f} C "
-      f"({temp_cold:.2f} K to {temp_hot:.2f} K)\n")
-
-temp_outer = (alpha_s*q_sol/ (epsilon_outer*sigma)) ** 0.25
-print("Sunlit blanket temperature")
-print(f"        T_o = [{alpha_s} x {q_sol:.0f} / ({epsilon_outer} x {sigma})]^(1/4)"
-      f" = {temp_outer:.1f} K ({to_celsius(temp_outer):.1f} C)\n")
-
-q_sun = epsilon_MLI_eff * sigma * (temp_outer ** 4 - temp_hot ** 4)
-Q_sun = q_sun * area_face
-print("Sunlight leaking through the blanket")
-print(f"        q_sun = {epsilon_MLI_eff} x {sigma} x ({temp_outer:.1f}^4 - {temp_hot:.2f}^4) = {q_sun:.2f} W/m^2")
-print(f"        Q_sun = {q_sun:.2f} x {area_face:.2f} = {Q_sun:.1f} W\n")
-
+## HOT CASE
+# sunlit temperature
+T_outer = (alpha_s * q_sol / (epsilon_outer * sigma))**0.25
+# heat entering the bus
+Q_sun = epsilon_MLI * sigma * A_face * (T_outer**4 - T_hot**4)
+# max heat load
 Q_hot = power_launch + Q_sun
-print("Hot-case heat load")
-print(f"        Q_hot = P_max + Q_sun = {power_launch:.0f} + {Q_sun:.1f} = {Q_hot:.1f} W\n")
+# radiator area
+A_rad = Q_hot / (epsilon_rad * sigma * T_hot**4)
+A_MLI = A_total - A_rad
 
-area_rad = Q_hot / (epsilon_radiator * sigma * (temp_hot ** 4))
-print("Radiator area")
-print(f"        A_rad = {Q_hot:.1f} / ({epsilon_radiator} x {sigma} x {temp_hot:.2f}^4) = {area_rad:.3f} m^2\n")
+print("HOT CASE")
+print(f"Maximum design temperature: {T_hot - 273.15:.0f} C")
+print(f"Total bus area: {A_total:.2f} m^2")
+print(f"Sunlit MLI temperature: {T_outer - 273.15:.1f} C")
+print(f"Solar heat entering bus: {Q_sun:.1f} W")
+print(f"Total heat load: {Q_hot:.1f} W")
+print(f"Radiator area: {A_rad:.3f} m^2")
+print(f"MLI area: {A_MLI:.2f} m^2\n")
 
-area_MLI = area_total - area_rad
-E_cold = sigma * temp_cold ** 4
-Q_mli = epsilon_MLI_eff * E_cold * area_MLI
-Q_radiator = epsilon_radiator * E_cold * area_rad
-Q_out = Q_mli + Q_radiator
-print("Heat lost at the cold design limit")
-print(f"        sigma T^4 = {sigma} x {temp_cold:.2f}^4 = {E_cold:.1f} W/m^2,  A_MLI = {area_total:.2f} - {area_rad:.3f} = {area_MLI:.2f} m^2")
-print(f"        Q_out = {epsilon_MLI_eff} x {E_cold:.1f} x {area_MLI:.2f} + {epsilon_radiator} x {E_cold:.1f} x {area_rad:.3f}"
-      f" = {Q_mli:.1f} + {Q_radiator:.1f} = {Q_out:.1f} W\n")
 
-power_electric = power_launch * (1 - decay)**25
-Q_RTG = Q_out - power_electric
+## COLD CASE
+# heat losses through MLI and radiator
+Q_MLI = epsilon_MLI * A_MLI * sigma * T_cold**4
+Q_rad = epsilon_rad * A_rad * sigma * T_cold**4
+Q_out = Q_MLI + Q_rad
 
-print(f"RTG heat needed after 25 years")
-print(f"        P(25) = {power_launch:.0f} x {1 - decay:.3f}^{25} = {power_electric:.1f} W")
-print(f"        Q_RTG = {Q_out:.1f} - {power_electric:.1f} = {Q_RTG:.1f} W\n")
+# effective radiating area
+A_eff = epsilon_MLI * A_MLI + epsilon_rad * A_rad
 
-L_cm = distance_rtg * 100
-per_pipe = pipe_capacity / L_cm
-N = Q_RTG * L_cm / pipe_capacity
-N_pipes = math.ceil(N)
-print("Heat pipes")
-print(f"        One pipe over {distance_rtg} m carries {pipe_capacity:.0f} / {L_cm:.0f} = {per_pipe:.1f} W")
-print(f"        N = {Q_RTG:.1f} x {L_cm:.0f} / {pipe_capacity:.0f} = {N:.2f} -> {N_pipes} pipes"
-      f" ({N_pipes * per_pipe:.0f} W)")
+def electrical_power(t):
+    return power_launch * (1 - decay)**t
+
+def internal_heat(t):
+    return electrical_power(t) - P_thermal_out
+
+def bus_temp(Q):
+    return (Q / (sigma * A_eff))**0.25 - 273.15
+
+# end of life
+Q_in = internal_heat(design_life)
+
+# additional heat required from the RTG
+Q_RTG = Q_out - Q_in
+
+print("COLD CASE")
+print(f"Minimum design temperature: {T_cold - 273.15:.0f} C")
+print(f"MLI heat loss: {Q_MLI:.1f} W")
+print(f"Radiator heat loss: {Q_rad:.1f} W")
+print(f"Total heat loss: {Q_out:.1f} W")
+print(f"End-of-life electrical power: {electrical_power(design_life):.1f} W")
+print(f"Internal heat generation: {Q_in:.1f} W")
+print(f"Required RTG heating: {Q_RTG:.1f} W")
+print(f"Bus temperature without RTG heating: {bus_temp(Q_in):.1f} C\n")
+
+# heat pipe sizing
+capacity_margin = 0.25
+
+N_pipes = math.ceil((1+capacity_margin)*Q_RTG/Q_pipe)
+total_capacity = N_pipes * Q_pipe
+
+print("HEAT PIPE SIZING")
+print(f"Heat transport capacity per pipe: {Q_pipe:.1f} W")
+print(f"Required number of heat pipes: {N_pipes}")
+print(f"Total heat transport capacity: {total_capacity:.1f} W")
+
+
+
+def regulated_heat(Q):
+    Q_required = max(0, Q_out - Q)
+    Q_recovered = min(capacity, Q_required)
+    return Q + Q_recovered
+
+years = [0.5*i for i in range(101)]
+
+plt.plot(years,
+         [bus_temp(internal_heat(t)) for t in years],
+         label="Passive only")
+
+plt.plot(years,
+         [bus_temp(regulated_heat(internal_heat(t))) for t in years],
+         label=f"With {N_pipes} heat pipes")
+
+plt.axhspan(temp_min, temp_max, color="green", alpha=0.08,
+            label="Allowable operating range")
+
+plt.axhline(T_cold - 273.15, color="grey", linestyle="--",
+            label="Cold design limit (11 °C)")
+
+plt.xlabel("Year")
+plt.ylabel("Bus temperature [°C]")
+plt.title("Hitchhiker1 Thermal Control")
+plt.legend()
+plt.grid(alpha=0.3)
+plt.tight_layout()
+plt.show()
