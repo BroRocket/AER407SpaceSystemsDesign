@@ -312,10 +312,15 @@ plt.show()
 
 for altitude in [3, 5, 10, 25, 50, 100]:
 
+    orbital_period = (2.0 * np.pi * np.sqrt((r_comet_upper + altitude*1000)**3 / (m_comet_upper * G)))
+    speed = np.sqrt((m_comet_upper * G) / (r_comet_upper + altitude*1000))
+
     dv_deorbit, v_impact, dv_total, escpae_v = calculate_landing_dv(altitude)
 
     print(
         f"{altitude:3d} km | "
+        f"Orbit Speed: {speed:.3f} m/s"
+        f"Orbit Period: {(orbital_period / 60 / 60):.3f} h |"
         f"De-orbit: {dv_deorbit:.3f} m/s | "
         f"Impact: {v_impact:.3f} m/s | "
         f"Total: {dv_total:.3f} m/s | "

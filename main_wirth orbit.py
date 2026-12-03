@@ -89,24 +89,6 @@ print("Loaded Uranus")
 neptune = CelestialBody("Neptune", 6.836529e15, departurte_date, arrival_date, csv_file="Ephemeris/NEPTUNE.csv")
 print("Loaded Neptune")
 
-# comet = CelestialBody("3I/ATLAS", 2202.52, departurte_date, arrival_date, orbits, "'DES=1004083'") # all in m^3/s^2
-# print("Loaded Comet")
-# mercury = CelestialBody("Mercury", 2.2031870799e13, departurte_date, arrival_date,  orbits, "'199'")
-# print("Loaded Mercury")
-# venus = CelestialBody("Venus", 3.24858592e14, departurte_date, arrival_date, orbits, "'299'")
-# print("Loaded Venus")
-# earth = CelestialBody("Earth", 3.986004418e14, departurte_date, arrival_date,  orbits, "'399'")
-# print("Loaded Earth")
-# mars = CelestialBody("Mars", 4.282837e13, departurte_date, arrival_date,  orbits, "'499'")
-# print("Loaded Mars")
-# jupiter = CelestialBody("Jupiter", 1.26686534e17, departurte_date, arrival_date,  orbits, "'599'")
-# print("Loaded Jupiter")
-# saturn = CelestialBody("Saturn", 3.7931187e16, departurte_date, arrival_date, orbits, "'699'")
-# print("Loaded Saturn")
-# uranus = CelestialBody("Uranus", 5.793939e15, departurte_date, arrival_date,  orbits, "'799'")
-# print("Loaded Uranus")
-# neptune = CelestialBody("Neptune", 6.836529e15, departurte_date, arrival_date,  orbits, "'899'")
-# print("Loaded Neptune")
 
 bodies = [comet, mercury, venus, earth, mars, jupiter, saturn, uranus, neptune] # [earth, mars, jupiter]
 

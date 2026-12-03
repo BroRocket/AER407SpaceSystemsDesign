@@ -761,12 +761,13 @@ if __name__ == "__main__":
     # --------------------------------------------------------
 
     altitudes_km = np.array([
-        3,
-        5,
-        10,
-        50,
-        100,
+        3.0,
+        5.0,
+        10.0,
+        50.0,
+        100.0,
     ])
+    altitudes_km += 0.22 #lower comet radius km
 
     # --------------------------------------------------------
     # Correction frequencies to investigate

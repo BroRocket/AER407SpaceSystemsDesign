@@ -20,7 +20,7 @@ R_MON25 =  UnitValue.create_unit("J/kgK", RU * 1000 / MON25.prop.MolWt)
 
 '''MISSION CONSTANTS'''
 
-REQUIRED_DELTA_V = UnitValue.create_unit("m/s", 1017) # in m/s 1134
+REQUIRED_DELTA_V = UnitValue.create_unit("m/s", 1072) # in m/s 1134
 INITIAL_MASS = UnitValue.create_unit("kg", 1650)
 
 '''ENGINE SPECIFICATIONS'''
@@ -60,7 +60,8 @@ PROPELLANT_TANK_DENSITY = UnitValue.create_unit("kg/m^3", 4.42 * 1000) #g/cm con
 PROPELLANT_TANK_YIELD_STRENGTH = UnitValue.create_unit("MPa", 985.95).convert_base_metric() # 0.2% proof (MPa) maverage
 
 #DIAPHRAGM MATERIAL AF-E-332
-DIAPHRAGM_DENSITY = UnitValue.create_unit("kg/m^3", 1070).convert_base_metric()
+DIAPHRAGM_DENSITY1 = UnitValue.create_unit("kg/m^3", 1070).convert_base_metric()
+DIAPHRAGM_DENSITY2 = UnitValue.create_unit("kg/m^3", 2150).convert_base_metric()
 DIAPHRAGM_THICKNESS = UnitValue.create_unit("mm", 1.8).convert_base_metric()
 
 FILL_FACTOR = 0.95
@@ -98,19 +99,13 @@ HE_PIPE_IDIAMETER2 = UnitValue.create_unit("inch", 0.172).convert_base_metric()
 R_HELIUM = UnitValue.create_unit("J/kgK", 2077.1) #296.8 for N2
 
 """Valve leak Characteritics"""
-HE_FILTER_EXTERNAL_LEAKRATE = UnitValue.create_unit("SLPM", 9e-9 / 1000) # 9 x 10^-9 std cm^3/s
-HE_REGULATOR_EXTERNAL_LEAKRATE = UnitValue.create_unit("SLPM", 1e-5 / 1000) # 1 x 10^-5 std cm^3/s
-HE_CHECKVALVE_EXTERNAL_LEAKRATE = 0
-
-LATCH_VALVE_EXTERNAL_LEAKRATE =  UnitValue.create_unit("SLPM", 1e-6 / 1000)
-LATCH_VALVE_INTERNAL_LEAKRATE =  UnitValue.create_unit("SLPM", 5 / (1000*3600))
-
-ENGINE_VALVE_EXTERNAL_LEAKRATE= UnitValue.create_unit("SLPM", 1e-6 / 1000)
-ENGINE_VALVE_INTERNAL_LEAKRATE =  UnitValue.create_unit("SLPM", 5e-4 / 1000)
+HE_FILTER_EXTERNAL_LEAKRATE = UnitValue.create_unit("SLPM", 9e-9 * 0.06) # 9 x 10^-9 std cm^3/s
+HE_REGULATOR_EXTERNAL_LEAKRATE = UnitValue.create_unit("SLPM", 1e-5 * 0.06) # 1 x 10^-5 std cm^3/s
+LATCH_VALVE_EXTERNAL_LEAKRATE =  UnitValue.create_unit("SLPM", 1e-6 * 0.06) # 1 x 10^-6 std cm^3/s
 
 '''MOMENTUM DUMPIN REQUIREMENTS'''
 NUMBER_OF_THRUSTERS = 12
-MAX_NUMBER_OF_DUMPS = 400
+MAX_NUMBER_OF_DUMPS = 500
 ANGULAR_MOMENTUM_PER_DUMP = UnitValue.create_unit("kgm^2/s", 1.5*3) # 1.5 Nms per wheel
 TOTAL_REQUIRED_ANGULAR_MOMENTUM = MAX_NUMBER_OF_DUMPS * ANGULAR_MOMENTUM_PER_DUMP
 
@@ -125,7 +120,7 @@ def cold_gas_attitude_control_system() -> tuple[UnitValue, UnitValue]:
     THRUSTER_THRUST = UnitValue.create_unit("N", 3.6) # Newtons
     ISP = UnitValue.create_unit("s", 140) # seconds
     THRUSTER_MASS = UnitValue.create_unit("kg", 0.023)
-    REACTION_ARM = UnitValue.create_unit("m", 0.8905)
+    REACTION_ARM = UnitValue.create_unit("m", 0.6452)
     VALVE_MASS = UnitValue.create_unit("kg", 0.635)
     PRESSURE_REGULATOR_MASS = UnitValue.create_unit("kg", 1.2)
 
@@ -145,7 +140,7 @@ def bipropelant_attitude_control_system() -> tuple[UnitValue, UnitValue, UnitVal
     ISP = UnitValue.create_unit("s", 292)
     THRUSTER_MASS = UnitValue.create_unit("kg", 0.350)
     OF_RATIO = 1.65
-    REACTION_ARM = UnitValue.create_unit("m", 0.8905)
+    REACTION_ARM = UnitValue.create_unit("m", 0.6452) #pitch 0.9546, 0.8622, yaw 0.6452, 0.8849, roll 1.1013, 1.0779
     VALVE_MASS = UnitValue.create_unit("kg", 0.545)
 
     thruster_mass_flow = THRUSTER_THRUST / (ISP * G)
@@ -292,8 +287,8 @@ def calculate_system_characterisitcs(system_temperature: UnitValue, MMH_tank_pre
     MON25_half_hemisphere_area = (4 * math.pi * MON25_tank_inner_rad_rounded ** 2) / 2
     MMH_diaphragm_volume = MMH_half_hemisphere_area * DIAPHRAGM_THICKNESS
     MON25_diaphragm_volume = MON25_half_hemisphere_area * DIAPHRAGM_THICKNESS
-    MMH_diaphragm_mass = MMH_diaphragm_volume * DIAPHRAGM_DENSITY
-    MON25_diaphragm_mass = MON25_diaphragm_volume * DIAPHRAGM_DENSITY
+    MMH_diaphragm_mass = MMH_diaphragm_volume * DIAPHRAGM_DENSITY1
+    MON25_diaphragm_mass = MON25_diaphragm_volume * DIAPHRAGM_DENSITY2
 
     #compute INITIAL ullage space with rounding 
     MMH_Ullage_volume = MMH_rounded_tank_inner_volume - MMH_volume
@@ -310,21 +305,26 @@ def calculate_system_characterisitcs(system_temperature: UnitValue, MMH_tank_pre
     HE_massflow_MON25_tank = (MON25_tank_outlet_pressure / (R_HELIUM * system_temperature)) * (mass_flow_MON25 / MON25_density)
 
     # Determine estimate of mass of helium in the pipes up to regulators and then pipes leading to tanks and in vent channel
-    HE_mass_in_lines =  ((COPV_MAX_PRESSURE / (R_HELIUM * system_temperature)) * HE_PIPE_LENGHTS1 * (math.pi / 4) * HE_PIPE_IDIAMETER1 ** 2) + ((MMH_tank_outlet_pressure / (R_HELIUM * system_temperature)) * HE_PIPE_LENGHTS2 * (math.pi / 4) * HE_PIPE_IDIAMETER2 ** 2 ) + ((MON25_tank_outlet_pressure / (R_HELIUM * system_temperature)) * HE_PIPE_LENGHTS2 * (math.pi / 4) * HE_PIPE_IDIAMETER2 ** 2 )
+    HE_mass_in_lines = ((COPV_MAX_PRESSURE / (R_HELIUM * system_temperature)) * HE_PIPE_LENGHTS1 * (math.pi / 4) * HE_PIPE_IDIAMETER1 ** 2) + ((MMH_tank_outlet_pressure / (R_HELIUM * system_temperature)) * HE_PIPE_LENGHTS2 * (math.pi / 4) * HE_PIPE_IDIAMETER2 ** 2 ) + ((MON25_tank_outlet_pressure / (R_HELIUM * system_temperature)) * HE_PIPE_LENGHTS2 * (math.pi / 4) * HE_PIPE_IDIAMETER2 ** 2 )
+
+    # Determine leaked He (conservative as uses max pressure for whole life)
+    He_total_volumetric_leakrate = HE_FILTER_EXTERNAL_LEAKRATE.convert_base_metric(temperature=system_temperature, pressure=COPV_MAX_PRESSURE) + 8 * HE_REGULATOR_EXTERNAL_LEAKRATE.convert_base_metric(temperature=system_temperature, pressure=COPV_MAX_PRESSURE) + 2 * LATCH_VALVE_EXTERNAL_LEAKRATE.convert_base_metric(temperature=system_temperature, pressure=COPV_MAX_PRESSURE)
+    He_total_massflow_leakrate = He_total_volumetric_leakrate * (COPV_MAX_PRESSURE / (R_HELIUM * system_temperature))
+    He_total_leaked_mass = He_total_massflow_leakrate * UnitValue.create_unit("s", 25*365.25*24*60*60)
 
     if AC_system_type.lower() == "cg":
         HE_mass_attitude_control, attitude_control_system_mass = cold_gas_attitude_control_system()
         attitude_control_propellant_mass = HE_mass_attitude_control
         #Detemrine HE requried volume
         '''Maybe use non ideal gas law here fro Helium'''
-        HE_copv_inner_volume = ((HE_mass_MMH_tank + HE_mass_MON25_tank + HE_mass_in_lines + HE_mass_attitude_control) * R_HELIUM * system_temperature) / (COPV_MAX_PRESSURE - COPV_MIN_PRESSURE)
+        HE_copv_inner_volume = ((HE_mass_MMH_tank + HE_mass_MON25_tank + HE_mass_in_lines + HE_mass_attitude_control + He_total_leaked_mass) * R_HELIUM * system_temperature) / (COPV_MAX_PRESSURE - COPV_MIN_PRESSURE)
         HE_copv_inner_radius = ((HE_copv_inner_volume * (3/4)) / math.pi) ** (1/3)
         HE_copv_inner_radius_rounded = UnitValue.create_unit("m", math.ceil(HE_copv_inner_radius * 10 ** 4) / 10 **4) 
 
     else:
         #Detemrine HE requried volume
         '''Maybe use non ideal gas law here fro Helium'''
-        HE_copv_inner_volume = ((HE_mass_MMH_tank + HE_mass_MON25_tank + HE_mass_in_lines) * R_HELIUM * system_temperature) / (COPV_MAX_PRESSURE - COPV_MIN_PRESSURE)
+        HE_copv_inner_volume = ((HE_mass_MMH_tank + HE_mass_MON25_tank + HE_mass_in_lines + He_total_leaked_mass) * R_HELIUM * system_temperature) / (COPV_MAX_PRESSURE - COPV_MIN_PRESSURE)
         HE_copv_inner_radius = ((HE_copv_inner_volume * (3/4)) / math.pi) ** (1/3)
         HE_copv_inner_radius_rounded = UnitValue.create_unit("m", math.ceil(HE_copv_inner_radius * 10 ** 4) / 10 **4) 
 
@@ -380,7 +380,7 @@ def calculate_system_characterisitcs(system_temperature: UnitValue, MMH_tank_pre
         print(f"HE Mass Flow per Tank: MMH Tank: {HE_massflow_MMH_tank}, MON25 Tank: {HE_massflow_MON25_tank}")
 
         print("="*20)
-        print(f"Final HE Tank Specifications:\n    -Inner Diameter: {2*HE_copv_inner_radius_rounded}\n   -Wall Thickness: {HE_copv_thickness_rounded + COPV_METAL_LINER_THICKNESS}\n    -Outer Diameter: {(HE_copv_thickness_rounded + COPV_METAL_LINER_THICKNESS + HE_copv_inner_radius_rounded)*2}\n   -Outer Volume: {HE_copv_outer_volume_rounded}\n   -Inner Volume: {HE_copv_inner_volume_rounded}\n    -Tank Mass: {HE_copv_mass}\n    -He Mass: {HE_total_mass}")
+        print(f"Final HE Tank Specifications:\n    -Inner Diameter: {2*HE_copv_inner_radius_rounded}\n   -Wall Thickness: {HE_copv_thickness_rounded + COPV_METAL_LINER_THICKNESS}\n    -Outer Diameter: {(HE_copv_thickness_rounded + COPV_METAL_LINER_THICKNESS + HE_copv_inner_radius_rounded)*2}\n   -Outer Volume: {HE_copv_outer_volume_rounded}\n   -Inner Volume: {HE_copv_inner_volume_rounded}\n    -Tank Mass: {HE_copv_mass}\n    -He Mass: {HE_total_mass}\n   -He Leaked {He_total_leaked_mass}")
         print("="*20)
         print(f"Attitude Control Component's Mass: {attitude_control_system_mass}")
         print(f"Attitude Control Proppelant Mass: {attitude_control_propellant_mass}")
@@ -439,7 +439,8 @@ def calculate_system_characterisitcs(system_temperature: UnitValue, MMH_tank_pre
             "He_massflow_into_MON25_tank": HE_massflow_MON25_tank,
             "He_mass_for_MMH_tank": HE_mass_MMH_tank,
             "He_mass_for_MON25_tank": HE_mass_MON25_tank,
-            "He_mass_in_lines": HE_mass_in_lines
+            "He_mass_in_lines": HE_mass_in_lines,
+            "He Leaked Mass": He_total_leaked_mass
             },
             "ATTITUDE CONTROL MASS": attitude_control_system_mass,
             "ATTITUDE CONTROL PROPELLANT MASS": attitude_control_propellant_mass, 
