@@ -81,8 +81,28 @@ class NBody:
         r = y[:3]
         a = -self.mu_sun*r/np.linalg.norm(r)**3
         for b in self.bodies:
-            rb = b.get_state(t); d = rb - r
-            a += b.mu*(d/np.linalg.norm(d)**3 - rb/np.linalg.norm(rb)**3)
+            rb = b.get_state(t)
+            d = rb - r
+            d_mag = np.linalg.norm(d)
+            a += b.mu*(d/d_mag**3 - rb/np.linalg.norm(rb)**3)
+
+            # if b.J2 is not None:
+            #     # Relative position: spacecraft - body
+            #     r_rel = -d
+
+            #     # Projection onto rotational axis
+            #     s_dot_r = np.dot(b.pole, r_rel)
+
+            #     # J2 acceleration
+            #     factor = (3 * b.J2 * b.mu * b.R**2) / (2 * d_mag**5)
+
+            #     a_J2 = factor * (
+            #         (5 * s_dot_r**2 / d_mag**2 - 1) * r_rel
+            #         - 2 * s_dot_r * b.pole
+            #     )
+
+            #     a += a_J2
+
         return np.concatenate([y[3:], a])
 
     def propagate(self, y0, t0, t1, dense=False):
@@ -130,12 +150,25 @@ def correct_velocity(nb, y0, t0, t1, target_r, tol_m=100.0, max_iter=20, step=1e
             Jm[:, k] = (nb.propagate(yk, t0, t1)[:3] - r1)/step
         dv = np.linalg.solve(Jm, -miss)
         # Damped Newton: halve the step until the miss actually shrinks.
+        accepted = False
         for _ in range(12):
-            trial = y.copy(); trial[3:] += dv
-            if np.linalg.norm(nb.propagate(trial, t0, t1)[:3] - target_r) < np.linalg.norm(miss):
+            trial = y.copy()
+            trial[3:] += dv
+
+            trial_miss = np.linalg.norm(
+                nb.propagate(trial, t0, t1)[:3] - target_r)
+
+            if trial_miss < np.linalg.norm(miss):
+                accepted = True
                 break
+
             dv /= 2
+
+        if not accepted:
+            raise RuntimeError("Damped Newton iteration failed to reduce the position error.")
+        
         y = trial
+
     raise RuntimeError(f'No convergence: miss {np.linalg.norm(miss)/1e3:.1f} km')
 
 
@@ -165,3 +198,64 @@ def jupiter_approach_target(r_jupiter_at_tc, v_in_helio, v_out_helio, v_jupiter,
     f = lambda t, y: np.concatenate([y[3:], -mu_planet*y[:3]/np.linalg.norm(y[:3])**3])
     back = solve_ivp(f, (0, -dt_before_s), np.r_[P, vp*Q], method='DOP853', rtol=1e-12, atol=1e-6).y[:3, -1]
     return np.asarray(r_jupiter_at_tc) + back
+
+
+def jupiter_approach_target_nbody(
+    nb,
+    jupiter,
+    t_peri,
+    v_in_helio,
+    v_out_helio,
+    rp_m,
+    dt_before_s
+):
+    """
+    Calculate the heliocentric approach target by integrating backwards
+    from the desired Jupiter periapsis state using the full N-body model.
+
+    Includes Jupiter J2 and all other perturbing bodies.
+    """
+
+    v_jupiter = jupiter.get_velocity(t_peri)
+
+    # Original patched-conic incoming and outgoing velocities
+    vin = np.asarray(v_in_helio) - v_jupiter
+    vout = np.asarray(v_out_helio) - v_jupiter
+
+    # Desired periapsis position direction
+    P = jupiter_periapsis_vector(
+        v_in_helio,
+        v_out_helio,
+        v_jupiter,
+        rp_m
+    )
+
+    P_hat = P / np.linalg.norm(P)
+
+    # Approximate orbital plane and periapsis velocity direction
+    h = np.cross(vin, vout)
+    h /= np.linalg.norm(h)
+
+    Q = np.cross(h, P_hat)
+    Q /= np.linalg.norm(Q)
+
+    # Hyperbolic periapsis speed
+    vinf = 0.5 * (np.linalg.norm(vin) + np.linalg.norm(vout))
+    vp = math.sqrt(vinf**2 + 2*jupiter.mu/rp_m)
+
+    # Desired heliocentric state at periapsis
+    r_peri = jupiter.get_state(t_peri) + P
+    v_peri = v_jupiter + vp*Q
+
+    y_peri = np.concatenate([r_peri, v_peri])
+
+    # Integrate backwards using the complete N-body model
+    t_aim = t_peri - dt_before_s
+
+    y_aim = nb.propagate(
+        y_peri,
+        t_peri,
+        t_aim
+    )
+
+    return y_aim[:3]

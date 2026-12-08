@@ -131,7 +131,7 @@ def cold_gas_attitude_control_system() -> tuple[UnitValue, UnitValue]:
     # Get proppelant and thruster mass
     thruster_mass_flow = THRUSTER_THRUST / (ISP * G)
     cold_gas_mass = thruster_mass_flow * total_required_burn_time
-    attitude_control_system_mass = NUMBER_OF_THRUSTERS * THRUSTER_MASS + VALVE_MASS + PRESSURE_REGULATOR_MASS
+    attitude_control_system_mass = NUMBER_OF_THRUSTERS * THRUSTER_MASS + 2 * VALVE_MASS + 2 * PRESSURE_REGULATOR_MASS
 
     return cold_gas_mass, attitude_control_system_mass
 
@@ -142,6 +142,8 @@ def bipropelant_attitude_control_system() -> tuple[UnitValue, UnitValue, UnitVal
     OF_RATIO = 1.65
     REACTION_ARM = UnitValue.create_unit("m", 0.6452) #pitch 0.9546, 0.8622, yaw 0.6452, 0.8849, roll 1.1013, 1.0779
     VALVE_MASS = UnitValue.create_unit("kg", 0.545)
+    TRIMING_ORIFICE_MASS = UnitValue.create_unit("kg", 0.032)
+    PRESSURE_REGULATOR_MASS = UnitValue.create_unit("kg", 0.125) # has one extra over cold gas ssytem as two prop lines
 
     thruster_mass_flow = THRUSTER_THRUST / (ISP * G)
     # Get total required burn time from required angular momentum
@@ -154,7 +156,7 @@ def bipropelant_attitude_control_system() -> tuple[UnitValue, UnitValue, UnitVal
     MMH_mass = MMH_mass_flow * total_required_burn_time
     MON25_mass_flow = thruster_mass_flow - MMH_mass_flow
     MON25_mass = MON25_mass_flow * total_required_burn_time
-    attitude_control_system_mass = NUMBER_OF_THRUSTERS * THRUSTER_MASS + 2 * VALVE_MASS 
+    attitude_control_system_mass = NUMBER_OF_THRUSTERS * THRUSTER_MASS + 4 * VALVE_MASS + 24 * TRIMING_ORIFICE_MASS + PRESSURE_REGULATOR_MASS
 
     return MMH_mass, MON25_mass, attitude_control_system_mass
 
@@ -464,6 +466,7 @@ def temperature_sweep(t1: UnitValue, t2: UnitValue, t_step: UnitValue, MMH_tank_
             "He Total Mass": [],
             "He Usable Mass": [],
             "He Unusable Mass": [],
+            "He Leaked Mass": [],
             "Total Mass": [],
             # Pressures
             "MMH Operating Pressure": [],
@@ -528,6 +531,7 @@ def temperature_sweep(t1: UnitValue, t2: UnitValue, t_step: UnitValue, MMH_tank_
         results["He Total Mass"].append(HE_result["He Total Mass"].value)
         results["He Usable Mass"].append(HE_result["He Usable Mass"].value)
         results["He Unusable Mass"].append(HE_result["He Unusable Mass"].value)
+        results["He Leaked Mass"].append([HE_result["He Leaked Mass"].value])
 
         results["Attitude Control System Mass"].append(system_result["ATTITUDE CONTROL MASS"].value)
 
@@ -595,7 +599,7 @@ def temperature_sweep(t1: UnitValue, t2: UnitValue, t_step: UnitValue, MMH_tank_
 
         plt.figure(figsize=(11, 7))
 
-        plt.plot(T, results["MMH Tank Mass"], marker="o", label="MMH Tank")
+        plt.plot(T, results["MMH Tank Mass"], marker="o", label="MMH Tank") 
         plt.plot(T, results["MON25 Tank Mass"], marker="o", label="MON25 Tank")
         plt.plot(T, results["HE Tank Mass"], marker="o", label="Helium COPV")
 
@@ -704,6 +708,7 @@ def temperature_sweep(t1: UnitValue, t2: UnitValue, t_step: UnitValue, MMH_tank_
         axes[0].plot(T, results["He Total Mass"], marker="o", linewidth=2, label="Total Helium")
         axes[0].plot(T, results["He Usable Mass"], marker="s", label="Usable Helium")
         axes[0].plot(T, results["He Unusable Mass"], marker="^", label="Unusable Helium")
+        axes[0].plot(T, results["He Leaked Mass"], marker="^", label="Leaked Helium")
 
         axes[0].set_title("Total Helium Mass")
         axes[0].set_xlabel("Temperature (°C)")
@@ -775,33 +780,45 @@ if __name__ == "__main__":
     
     # MMH_p = UnitValue.create_unit("MPa", 2.4).convert_base_metric()
     # MON25_p = UnitValue.create_unit("MPa", 2.4).convert_base_metric()
-    # t2 = UnitValue.create_unit("C", 60.0).to("K")
+    # t2 = UnitValue.create_unit("C", result["Temperature"][T_ind])
 
     # dumps = np.linspace(100, 1000, 100)
 
     # bi_masses = []
     # bi_prop = []
     # bi_sys_mass = []
+    # bi_he_tank_mass = []
+    # bi_MON_tank_mass = []
+    # bi_MMH_tank_mass = []
     # system_type =  "BI"
 
     # for dump in dumps:
-    #     MAX_NUMBER_OF_DUMPS = dump
+    #     TOTAL_REQUIRED_ANGULAR_MOMENTUM = dump * ANGULAR_MOMENTUM_PER_DUMP
     #     result = calculate_system_characterisitcs(t2, MMH_p, MON25_p, system_type, False)
     #     bi_masses.append(result["TOTAL_SYSTEM_MASS"])
     #     bi_prop.append(result["ATTITUDE CONTROL PROPELLANT MASS"])
     #     bi_sys_mass.append(result["ATTITUDE CONTROL MASS"])
+    #     bi_MMH_tank_mass.append(result["MMH TANK"]["Tank Mass"])
+    #     bi_he_tank_mass.append(result["HE TANK"]["Tank Mass"])
+    #     bi_MON_tank_mass.append(result["MON25 TANK"]["Tank Mass"])
 
     # cg_masses = []
     # cg_prop = []
     # cg_sys_mass = []
+    # cg_he_tank_mass = []
+    # cg_MON_tank_mass = []
+    # cg_MMH_tank_mass = []
     # system_type =  "CG"
 
     # for dump in dumps:
-    #     MAX_NUMBER_OF_DUMPS = dump
+    #     TOTAL_REQUIRED_ANGULAR_MOMENTUM = dump * ANGULAR_MOMENTUM_PER_DUMP
     #     result = calculate_system_characterisitcs(t2, MMH_p, MON25_p, system_type, False)
     #     cg_masses.append(result["TOTAL_SYSTEM_MASS"])
     #     cg_prop.append(result["ATTITUDE CONTROL PROPELLANT MASS"])
     #     cg_sys_mass.append(result["ATTITUDE CONTROL MASS"])
+    #     cg_MMH_tank_mass.append(result["MMH TANK"]["Tank Mass"])
+    #     cg_he_tank_mass.append(result["HE TANK"]["Tank Mass"])
+    #     cg_MON_tank_mass.append(result["MON25 TANK"]["Tank Mass"])
 
 
     # # Plot mass comparison
@@ -836,6 +853,33 @@ if __name__ == "__main__":
     # plt.tight_layout()
 
     # plt.show()
+
+    
+    # fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 6), sharey=True)
+
+    # # Subplot 1: Bi-Propellant
+    # ax1.plot(dumps, bi_MMH_tank_mass, label="MMH Tank Mass", linewidth=2)
+    # ax1.plot(dumps, bi_MON_tank_mass, label="MON Tank Mass", linewidth=2)
+    # ax1.plot(dumps, bi_he_tank_mass, label="He Tank Mass", linewidth=2)
+    # ax1.set_title("Bi-Propellant RCS")
+    # ax1.set_xlabel("Number of Dumps")
+    # ax1.set_ylabel("Tank Mass [kg]")
+    # ax1.legend()
+    # ax1.grid(True, linestyle="--", alpha=0.6)
+
+    # # Subplot 2: Cold Gas
+    # ax2.plot(dumps, cg_MMH_tank_mass, label="MMH Tank Mass", linewidth=2)
+    # ax2.plot(dumps, cg_MON_tank_mass, label="MON Tank Mass", linewidth=2)
+    # ax2.plot(dumps, cg_he_tank_mass, label="He Tank Mass", linewidth=2)
+    # ax2.set_title("Cold Gas RCS")
+    # ax2.set_xlabel("Number of Dumps")
+    # ax2.legend()
+    # ax2.grid(True, linestyle="--", alpha=0.6)
+
+    # fig.suptitle("Tank Mass Comparison for RCS System Architecture", fontsize=14)
+    # plt.tight_layout()
+    # plt.show()
+    
     
 
     

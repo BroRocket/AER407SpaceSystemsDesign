@@ -10,6 +10,7 @@ from scipy.optimize import brentq
 from ProbeOrbit.Orbit_Mission_Simulation.orbiting_bodies import CelestialBody, Spacecraft
 from ProbeOrbit.Orbital_Mission_Planning.ephemeris import Ephemeris
 from ProbeOrbit.Orbit_Mission_Simulation.visualizer import Visualizer
+from solar_system_environment import plot_planetary_magnetic_environment, plot_solar_irradiance, analyze_jupiter_radiation_exposure, analyze_earth_van_allen_exposure
 # New helper (same folder as this file, or adjust the import path to where you keep it)
 from targeting import NBody, leo_departure_state, correct_velocity, jupiter_approach_target
 
@@ -76,12 +77,28 @@ mercury = CelestialBody("Mercury", 2.2031870799e13, departurte_date, arrival_dat
 print("Loaded Mercury")
 venus = CelestialBody("Venus", 3.24858592e14, departurte_date, arrival_date, csv_file="Ephemeris/VENUS.csv")
 print("Loaded Venus")
-earth = CelestialBody("Earth", 3.986004418e14, departurte_date, arrival_date, csv_file="Ephemeris/EARTH.csv")
+earth = CelestialBody("Earth", 3.986004418e14, departurte_date, arrival_date, csv_file="Ephemeris/EARTH.csv", Radius=6378136.3, J2=1.08262668e-3, pole=np.array([0.0, 0.39778, 0.91748]))
 print("Loaded Earth")
 mars = CelestialBody("Mars", 4.282837e13, departurte_date, arrival_date, csv_file="Ephemeris/MARS.csv")
 print("Loaded Mars")
-jupiter = CelestialBody("Jupiter", 1.26686534e17, departurte_date, arrival_date, csv_file="Ephemeris/JUPITER.csv")
+jupiter = CelestialBody("Jupiter", 1.26686534e17, departurte_date, arrival_date, csv_file="Ephemeris/JUPITER.csv", Radius=71492000.0, J2=1.46966e-2, pole=np.array([-0.0146, -0.0340, 0.9993]))
 print("Loaded Jupiter")
+# io = CelestialBody("Io", 5.95991547e12, departurte_date, arrival_date, csv_file="Ephemeris/IO.csv")
+# print("Loaded Moon IO")
+# europa = CelestialBody("Europa", 3.20271210e12, departurte_date, arrival_date, csv_file="Ephemeris/EUROPA.csv")
+# print("Loaded Moon EUROPA")
+# ganymede = CelestialBody("Ganymede", 9.88783275e12, departurte_date, arrival_date, csv_file="Ephemeris/GANYMEDE.csv")
+# print("Loaded Moon GANYMEDE")
+# callisto = CelestialBody("Callisto", 7.17928340e12, departurte_date, arrival_date, csv_file="Ephemeris/CALLISTO.csv")
+# print("Loaded Moon CALLISTO")
+# amalthea = CelestialBody("Amalthea", 1.6456e8, departurte_date, arrival_date, csv_file="Ephemeris/AMALTHEA.csv")
+# print("Loaded Moon AMALTHEA")
+# thebe = CelestialBody("Thebe", 3.015e7, departurte_date, arrival_date, csv_file="Ephemeris/THEBE.csv")
+# print("Loaded Moon THEBE")
+# metis = CelestialBody("Metis", 2.5e6, departurte_date, arrival_date, csv_file="Ephemeris/METIS.csv")
+# print("Loaded Moon METIS")
+# adrastea = CelestialBody("Adrastea", 1.3e5, departurte_date, arrival_date, csv_file="Ephemeris/ADRASTEA.csv")
+# print("Loaded Moon ADRASTEA")
 saturn = CelestialBody("Saturn", 3.7931187e16, departurte_date, arrival_date, csv_file="Ephemeris/SATURN.csv")
 print("Loaded Saturn")
 uranus = CelestialBody("Uranus", 5.793939e15, departurte_date, arrival_date, csv_file="Ephemeris/URANUS.csv")
@@ -90,7 +107,7 @@ neptune = CelestialBody("Neptune", 6.836529e15, departurte_date, arrival_date, c
 print("Loaded Neptune")
 
 
-bodies = [comet, mercury, venus, earth, mars, jupiter, saturn, uranus, neptune] # [earth, mars, jupiter]
+bodies = [comet, mercury, venus, earth, mars, jupiter, saturn, uranus, neptune] # io, europa, ganymede, callisto, amalthea, thebe, metis, adrastea,
 
 # ---------------------------------------------------------------------------
 # Route from the chosen Lambert case (J2000 ecliptic, TDB, SI units).
@@ -165,7 +182,7 @@ print(f"Jupiter periapsis before the burn: {periapsis['distance_m']/1e3 - 71492:
 # Where to make the correction burn: "periapsis", or a number of days after the
 # flyby (the old behaviour was 10). Try both: which is cheaper depends on how much of
 # the burn is along the flight direction (periapsis helps) or sideways (it doesn't).
-CORRECTION_BURN_AT = 1 #1 #"periapsis"
+CORRECTION_BURN_AT = 1 #"periapsis" #1 #"periapsis"
  
 # 3) Leg 1: launch -> correction burn, with your Spacecraft class.
 t_final = (arrival_date-departurte_date).total_seconds()
@@ -237,6 +254,16 @@ probe.t = np.r_[leg1.t, leg2.t[1:], leg3.t[1:]]
 probe.r = np.hstack([leg1.r, leg2.r[:, 1:], leg3.r[:, 1:]])
 probe.v = np.hstack([leg1.v, leg2.v[:, 1:], leg3.v[:, 1:]])
 print("Loaded probe")
+
+rad_results = analyze_jupiter_radiation_exposure(probe, jupiter, shielding_mm_al=0.0, plot=True)
+earth_rad = analyze_earth_van_allen_exposure(probe, earth, shielding_mm_al=0.0, plot=True)
+print(rad_results)
+print(earth_rad)
+exit()
+plot_planetary_magnetic_environment(probe, earth)
+plot_planetary_magnetic_environment(probe, jupiter)
+plot_solar_irradiance(probe, earth, jupiter, comet)
+
  
 distance_from_sun = []
 for x, y, z in zip(probe.r[0], probe.r[1], probe.r[2]):
@@ -248,13 +275,14 @@ df_distance.to_csv("Distance From Sun Over Time AU.csv", index=False)
  
 vis = Visualizer(probe, bodies)
  
-#svis.trajectory_2D('x', 'y')
-# vis.trajectory_2D('x', 'z')
-# vis.trajectory_2D('y', 'z')
-#vis.trajectory_3D()
+vis.trajectory_2D('x', 'y')
+#exit()
+vis.trajectory_2D('x', 'z')
+vis.trajectory_2D('y', 'z')
+vis.trajectory_3D()
 #vis.animate_trajectory_2D('x', 'y')
 #vis.ani.save("whole_trajectory_animation.gif", writer="pillow", fps=30)
-#vis.animate_trajecctory_3D()
+vis.animate_trajecctory_3D()
  
 # Closest approaches. The saved points are 30 minutes apart (~150,000 km at Jupiter flyby
 # speed), so the sampled minimum is refined by re-integrating densely around it.
@@ -268,7 +296,6 @@ def closest(body):
 cj, _ = closest(jupiter)
 print(f"Jupiter periapsis: {cj['distance_m']/1e3:,.0f} km from centre ({cj['distance_m']/71492e3:.3f} R_J, "
       f"{cj['distance_m']/1e3 - 71492:,.0f} km altitude) at {cj['t']/DAY:.3f} days, {cj['relative_speed_m_s']/1e3:.2f} km/s")
-
 
 # >>> NEW (Jupiter-relative position CSV, 100 R_J in -> 100 R_J out) ---------------
 # Probe position relative to Jupiter's centre, in Jupiter radii, from the moment it
@@ -344,6 +371,8 @@ df_jupiter.to_csv(JUPITER_CSV_FILE, index=False)
 print(f"Jupiter-relative position saved to {JUPITER_CSV_FILE}: {len(df_jupiter):,} rows, "
       f"{(t_out - t_in)/3600:.1f} h from {JUPITER_CSV_LIMIT_RJ:.0f} R_J in to {JUPITER_CSV_LIMIT_RJ:.0f} R_J out "
       f"(closest {df_jupiter['Distance (R_J)'].min():.4f} R_J)")
+
+
 # <<< NEW --------------------------------------------------------------------------
  
 print(f"Comet at rendezvous: {comet.get_state(t_rv).tolist()} m, {v_comet_rv.tolist()} m/s")
@@ -356,84 +385,158 @@ print(f"Total delta-v: injection {injection_burn:.1f} + correction burn ({CORREC
 # <<< CHANGED -------------------------------------------------------------------
 
 # ============================================================
-# Dense Jupiter flyby animation
+# Dense Jupiter flyby animation, including moons and rings
 # ============================================================
 
-# Closest-approach time from your existing closest() function
 t_peri = cj["t"]
 
-# Animation window: 6 hours before and after closest approach
+# Animation window: 6 hours before and after closest approach.
 window_hours = 6
 t_start = t_peri - window_hours * 3600
 t_end = t_peri + window_hours * 3600
 
 # Find a saved probe state BEFORE the start of the animation.
-# This provides an initial condition for the new integration.
 i_start = np.searchsorted(probe.t, t_start) - 1
 i_start = max(i_start, 0)
 
 t_initial = probe.t[i_start]
-y_initial = np.concatenate([
-    probe.r[:, i_start],
-    probe.v[:, i_start]
-])
+y_initial = np.concatenate([probe.r[:, i_start], probe.v[:, i_start]])
 
 # Re-integrate the probe trajectory through the flyby.
-# Dense output allows us to sample the solution at arbitrary times.
-flyby_sol = nbody.propagate(
-    y_initial,
-    t_initial,
-    t_end,
-    dense=True
-)
+flyby_sol = nbody.propagate(y_initial, t_initial, t_end, dense=True)
 
 # Sample the trajectory densely for smooth animation.
 n_frames = 800
 times = np.linspace(t_start, t_end, n_frames)
-
-# State history: first 3 rows are position, last 3 are velocity.
 states = flyby_sol.sol(times)
 probe_positions = states[:3, :]
 
-# Calculate probe positions relative to Jupiter, in km.
-jupiter_positions = np.column_stack([
-    jupiter.get_state(t) for t in times
-])
+# Jupiter's position at each animation time.
+jupiter_positions = np.column_stack([jupiter.get_state(t) for t in times])
 
-relative_positions = (
-    probe_positions - jupiter_positions
-) / 1000.0
-
-# Time relative to closest approach, in hours.
+# Probe positions relative to Jupiter, in km.
+relative_positions = (probe_positions - jupiter_positions) / 1000.0
 relative_times = (times - t_peri) / 3600.0
 
-# Jupiter's mean equatorial radius, in km.
+# Jupiter dimensions, in km.
 R_J = 71492.0
+R_J_POLAR = 66854.0
+
+# Jupiter's spin pole in the J2000 ecliptic frame.
+# This is the same approximate pole direction used in the N-body model.
+jupiter_pole = np.array([-0.0146, -0.0340, 0.9993], dtype=float)
+jupiter_pole /= np.linalg.norm(jupiter_pole)
+
+# Construct two perpendicular unit vectors in Jupiter's equatorial plane.
+reference_axis = np.array([1.0, 0.0, 0.0])
+ring_x_axis = reference_axis - np.dot(reference_axis, jupiter_pole) * jupiter_pole
+ring_x_axis /= np.linalg.norm(ring_x_axis)
+ring_y_axis = np.cross(jupiter_pole, ring_x_axis)
+ring_y_axis /= np.linalg.norm(ring_y_axis)
+
+# ------------------------------------------------------------
+# Moon ephemerides: positions relative to Jupiter, in km
+# ------------------------------------------------------------
+
+jupiter_moons = [
+    io, europa, ganymede, callisto,
+    amalthea, thebe, metis, adrastea
+]
+
+moon_positions = {}
+for moon in jupiter_moons:
+    moon_positions[moon.name] = np.column_stack([
+    (moon.get_state(t) - jupiter.get_state(t)) / 1000.0
+    for t in times]).T
 
 # ------------------------------------------------------------
 # Set up the 3D figure
 # ------------------------------------------------------------
 
-fig = plt.figure(figsize=(10, 8))
+fig = plt.figure(figsize=(11, 9))
 ax = fig.add_subplot(111, projection="3d")
 
-# Draw Jupiter as a sphere centred at the origin.
-theta = np.linspace(0, 2 * np.pi, 50)
-phi = np.linspace(0, np.pi, 30)
+# Draw Jupiter as an oblate spheroid, with its polar axis aligned
+# with the Jupiter pole vector.
+theta = np.linspace(0, 2 * np.pi, 80)
+phi = np.linspace(0, np.pi, 45)
+theta_grid, phi_grid = np.meshgrid(theta, phi)
 
-sphere_x = R_J * np.outer(np.cos(theta), np.sin(phi))
-sphere_y = R_J * np.outer(np.sin(theta), np.sin(phi))
-sphere_z = R_J * np.outer(np.ones_like(theta), np.cos(phi))
+sphere_x = (
+    R_J * np.sin(phi_grid) * np.cos(theta_grid) * ring_x_axis[0]
+    + R_J * np.sin(phi_grid) * np.sin(theta_grid) * ring_y_axis[0]
+    + R_J_POLAR * np.cos(phi_grid) * jupiter_pole[0]
+)
+sphere_y = (
+    R_J * np.sin(phi_grid) * np.cos(theta_grid) * ring_x_axis[1]
+    + R_J * np.sin(phi_grid) * np.sin(theta_grid) * ring_y_axis[1]
+    + R_J_POLAR * np.cos(phi_grid) * jupiter_pole[1]
+)
+sphere_z = (
+    R_J * np.sin(phi_grid) * np.cos(theta_grid) * ring_x_axis[2]
+    + R_J * np.sin(phi_grid) * np.sin(theta_grid) * ring_y_axis[2]
+    + R_J_POLAR * np.cos(phi_grid) * jupiter_pole[2]
+)
 
 ax.plot_surface(
     sphere_x, sphere_y, sphere_z,
     color="orange",
-    alpha=0.8,
+    alpha=0.9,
     linewidth=0,
-    label = "Jupiter"
+    label="Jupiter"
 )
 
-# Full trajectory through the flyby window.
+# ------------------------------------------------------------
+# Jupiter's rings
+#
+# Approximate radial boundaries, measured from Jupiter's centre.
+# The surfaces are oriented perpendicular to Jupiter's spin axis.
+# ------------------------------------------------------------
+
+ring_definitions = [
+    ("Halo", 89400.0, 123000.0, "slategray", 0.18),
+    ("Main ring", 123000.0, 128940.0, "goldenrod", 0.55),
+    ("Amalthea gossamer", 128940.0, 181350.0, "sandybrown", 0.22),
+    ("Thebe gossamer", 181350.0, 221900.0, "peru", 0.18),
+    ("Outer extension", 221900.0, 280000.0, "lightgray", 0.10),
+]
+
+ring_angle = np.linspace(0, 2 * np.pi, 180)
+ring_radius_fraction = np.linspace(0, 1, 12)
+angle_grid, fraction_grid = np.meshgrid(ring_angle, ring_radius_fraction)
+
+for ring_name, r_inner, r_outer, ring_color, ring_alpha in ring_definitions:
+    radius_grid = r_inner + fraction_grid * (r_outer - r_inner)
+
+    ring_x = (
+        radius_grid * np.cos(angle_grid) * ring_x_axis[0]
+        + radius_grid * np.sin(angle_grid) * ring_y_axis[0]
+    )
+    ring_y = (
+        radius_grid * np.cos(angle_grid) * ring_x_axis[1]
+        + radius_grid * np.sin(angle_grid) * ring_y_axis[1]
+    )
+    ring_z = (
+        radius_grid * np.cos(angle_grid) * ring_x_axis[2]
+        + radius_grid * np.sin(angle_grid) * ring_y_axis[2]
+    )
+
+    ax.plot_surface(
+        ring_x, ring_y, ring_z,
+        color=ring_color,
+        alpha=ring_alpha,
+        linewidth=0,
+        shade=False
+    )
+
+# Add one legend entry representing the ring system.
+ax.plot([], [], [], color="sandybrown", linewidth=5, alpha=0.6,
+        label="Jupiter rings")
+
+# ------------------------------------------------------------
+# Full probe trajectory and animated probe marker
+# ------------------------------------------------------------
+
 ax.plot(
     relative_positions[0],
     relative_positions[1],
@@ -444,7 +547,6 @@ ax.plot(
     label="Probe trajectory"
 )
 
-# Animated probe marker and trajectory trail.
 probe_marker, = ax.plot(
     [], [], [],
     marker="o",
@@ -454,15 +556,51 @@ probe_marker, = ax.plot(
     label="Hitchhiker 1"
 )
 
-trail, = ax.plot(
-    [], [], [],
-    color="red",
-    linewidth=2
-)
+trail, = ax.plot([], [], [], color="red", linewidth=2)
 
-# Keep equal spatial scaling on all axes.
+# ------------------------------------------------------------
+# Moon trajectories and animated markers
+# ------------------------------------------------------------
+
+moon_markers = {}
+moon_colors = {
+    "Io": "firebrick",
+    "Europa": "royalblue",
+    "Ganymede": "forestgreen",
+    "Callisto": "dimgray",
+    "Amalthea": "darkorange",
+    "Thebe": "purple",
+    "Metis": "deeppink",
+    "Adrastea": "cyan",
+}
+
+for moon in jupiter_moons:
+    positions = moon_positions[moon.name]
+
+    # Plot the ephemeris path over the animation window.
+    ax.plot(
+        positions[:, 0],
+        positions[:, 1],
+        positions[:, 2],
+        color=moon_colors.get(moon.name, "black"),
+        alpha=0.35,
+        linewidth=0.8
+    )
+
+    marker, = ax.plot(
+        [], [], [],
+        marker="o",
+        color=moon_colors.get(moon.name, "black"),
+        markersize=4,
+        linestyle="None",
+        label=moon.name
+    )
+    moon_markers[moon.name] = marker
+
+# Keep equal spatial scaling on all axes. Include the outer ring extent
+# so the complete ring system is always visible.
 max_range = np.max(np.abs(relative_positions)) * 1.05
-max_range = max(max_range, 2 * R_J)
+max_range = max(max_range, 1.15 * 280000.0, 2 * R_J)
 
 ax.set_xlim(-max_range, max_range)
 ax.set_ylim(-max_range, max_range)
@@ -472,20 +610,16 @@ ax.set_box_aspect((1, 1, 1))
 ax.set_xlabel("Relative X [km]")
 ax.set_ylabel("Relative Y [km]")
 ax.set_zlabel("Relative Z [km]")
+ax.set_title("Jupiter Flyby with Moons and Ring System")
+ax.legend(loc="upper right", fontsize=8)
 
-ax.set_title("Jupiter Flyby")
-ax.legend(loc="upper right")
-
-time_label = ax.text2D(
-    0.03, 0.93, "",
-    transform=ax.transAxes
-)
+time_label = ax.text2D(0.03, 0.93, "", transform=ax.transAxes)
 
 # ------------------------------------------------------------
 # Animation update function
 # ------------------------------------------------------------
 
-trail_length = 40  # Number of recent frames shown in the trail.
+trail_length = 40
 
 def update(frame):
     x = relative_positions[0, frame]
@@ -506,12 +640,23 @@ def update(frame):
         relative_positions[2, start:frame + 1]
     )
 
+    # Update each moon's marker using its ephemeris position.
+    for moon in jupiter_moons:
+        moon_position = moon_positions[moon.name][frame]
+        marker = moon_markers[moon.name]
+        marker.set_data([moon_position[0]], [moon_position[1]])
+        marker.set_3d_properties([moon_position[2]])
+
+    current_date = departurte_date + timedelta(seconds=float(times[frame]))
     time_label.set_text(
-        f"Date: {departurte_date + timedelta(seconds = t_peri) + timedelta(hours = relative_times[frame])}\n"
+        f"Date: {current_date}\n"
         f"T - T_periapsis = {relative_times[frame]:+.2f} hours"
     )
 
-    return probe_marker, trail, time_label
+    return (
+        probe_marker, trail, time_label,
+        *moon_markers.values()
+    )
 
 ani = FuncAnimation(
     fig,
@@ -891,3 +1036,4 @@ plt.show()
 #     "Hitchhiker1_Earth_Departure.gif",
 #     writer=PillowWriter(fps=30)
 # )
+

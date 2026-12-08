@@ -13,9 +13,14 @@ def datetime_to_jd(date: datetime) -> float:
     return date.toordinal() + 1721424.5 + (date - midnight).total_seconds() / 86400.0
 
 class CelestialBody:
-    def __init__(self, name :str, mu_self : float, start_date: datetime, end_date: datetime, ephemeris: Ephemeris|None = None, jpl_id: str|None = None, csv_file: str|None = None):
+    def __init__(self, name :str, mu_self : float, start_date: datetime, end_date: datetime, ephemeris: Ephemeris|None = None, jpl_id: str|None = None, csv_file: str|None = None, Radius: float|None = None, J2: float|None = None, pole: np.ndarray|None = None):
         self.name = name
         self.mu = mu_self #m^3/s^2
+        self.R = Radius
+        self.J2 = J2
+        self.pole = pole 
+        if pole is not None:
+            self.pole / np.linalg.norm(self.pole)
         self.start_date = start_date
         self.end_date = end_date
 
@@ -97,14 +102,40 @@ class Spacecraft:
 
             a = (-mu_central * (r / r_mag**3))
 
-            comet_vel = None
+            # comet_vel = None
+            # for body in celestial_bodies:
+            #     r_body = body.get_state(t)
+            #     r_body_mag = np.linalg.norm(r_body)
+            #     if body.name == "3I/ATLAS":
+            #         comet_vel = body.get_velocity(t)
+            #     r_body_sc_mag = np.linalg.norm(r_body - r)
+            #     a += body.mu * (((r_body - r) / (r_body_sc_mag**3)) - (r_body / r_body_mag**3))
             for body in celestial_bodies:
                 r_body = body.get_state(t)
                 r_body_mag = np.linalg.norm(r_body)
+
                 if body.name == "3I/ATLAS":
                     comet_vel = body.get_velocity(t)
-                r_body_sc_mag = np.linalg.norm(r_body - r)
-                a += body.mu * (((r_body - r) / (r_body_sc_mag**3)) - (r_body / r_body_mag**3))
+
+                r_body_sc = r_body - r
+                r_body_sc_mag = np.linalg.norm(r_body_sc)
+
+                # Existing point-mass gravitational acceleration
+                a += body.mu * (
+                    (r_body_sc / r_body_sc_mag**3)
+                    - (r_body / r_body_mag**3)
+                )
+
+                # if body.J2 is not None:
+                #     # J2 acceleration (body-relative position)
+                #     s_dot_r = np.dot(body.pole, r_body_sc)
+
+                #     a_J2 = (3 * body.J2 * body.mu * body.R**2) / (2 * r_body_sc_mag**5) * (
+                #         (5 * s_dot_r**2 / r_body_sc_mag**2 - 1) * r_body_sc
+                #         - 2 * s_dot_r * body.pole
+                #     )
+
+                #     a += a_J2
 
             # add thurst
             if self.accel is not None and comet_vel is not None:

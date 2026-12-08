@@ -251,11 +251,11 @@ if __name__ == "__main__":
     # test.get_state("'DES=1004083'", "'2026-01-01'", "'2026-01-02'")
     eph_orbits = Ephemeris()
 
-    body = "'899'"
-    filepath = "Ephemeris/NEPTUNE.csv"
+    body = "'514'"
+    filepath = "Ephemeris/THEBE.csv"
 
-    current = datetime(2025, 6, 1) # 2025
-    final_date = datetime(2035, 6, 1)  # Exclusive endpoint
+    current = datetime(2025, 10, 1) # 2025
+    final_date = datetime(2030, 1, 1)  # Exclusive endpoint
 
     while current < final_date:
         # Advance by two calendar months.
